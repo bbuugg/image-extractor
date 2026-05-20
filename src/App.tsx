@@ -21,6 +21,7 @@ import type { ImageInfo } from "@/types";
 import { COLOR_BUCKETS } from "@/types";
 import { FilterBar } from "@/components/FilterBar";
 import { ImageCard } from "@/components/ImageCard";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useTranslation } from "./i18n";
 
 export default function App() {
@@ -31,8 +32,6 @@ export default function App() {
   const [zipping, setZipping] = useState(false);
   const [copiedAll, setCopiedAll] = useState(false);
 
-  // Checkbox ref for the bottom select-all checkbox
-  const bottomCheckboxRef = useRef<HTMLInputElement>(null);
 
   // Filters state
   const [searchQuery, setSearchQuery] = useState("");
@@ -390,11 +389,7 @@ export default function App() {
   const isIndeterminate =
     selectedFilteredCount > 0 && selectedFilteredCount < filteredUrls.length;
 
-  useEffect(() => {
-    if (bottomCheckboxRef.current) {
-      bottomCheckboxRef.current.indeterminate = isIndeterminate;
-    }
-  }, [isIndeterminate]);
+
 
   const handleToggleAll = () => {
     const next = new Set(selectedUrls);
@@ -561,7 +556,7 @@ export default function App() {
             {/* Scroll Up Arrow */}
             <button
               onClick={() => scrollTo("up")}
-              className="absolute top-2 left-1/2 -translate-x-1/2 z-20 bg-background/90 border shadow-md rounded-full p-1.5 hover:bg-accent transition-colors backdrop-blur-sm"
+              className="absolute top-2 left-1/2 -translate-x-1/2 z-40 bg-background/90 border shadow-md rounded-full p-1.5 hover:bg-accent transition-colors backdrop-blur-sm"
               title="Scroll Up"
             >
               <ChevronUp className="w-4 h-4 text-muted-foreground" />
@@ -570,7 +565,7 @@ export default function App() {
             {/* Scroll Down Arrow */}
             <button
               onClick={() => scrollTo("down")}
-              className="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 bg-background/90 border shadow-md rounded-full p-1.5 hover:bg-accent transition-colors backdrop-blur-sm"
+              className="absolute bottom-2 left-1/2 -translate-x-1/2 z-40 bg-background/90 border shadow-md rounded-full p-1.5 hover:bg-accent transition-colors backdrop-blur-sm"
               title="Scroll Down"
             >
               <ChevronDown className="w-4 h-4 text-muted-foreground" />
@@ -613,13 +608,11 @@ export default function App() {
         {/* Left Side: Select All Checkbox */}
         {images.length > 0 && (
           <div className="flex items-center gap-2">
-            <input
-              ref={bottomCheckboxRef}
+            <Checkbox
               id="select-all-bottom"
-              type="checkbox"
               checked={isAllSelected}
-              onChange={handleToggleAll}
-              className="w-4 h-4 accent-primary cursor-pointer rounded"
+              indeterminate={isIndeterminate}
+              onCheckedChange={handleToggleAll}
             />
             <label
               htmlFor="select-all-bottom"

@@ -20,7 +20,7 @@ interface ImageCardProps {
 }
 
 export function ImageCard({ img, isSelected, onToggleSelect, onDownload, onHighlight }: ImageCardProps) {
-  const { t, translateColor } = useTranslation();
+  const { t } = useTranslation();
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
   const [converting, setConverting] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -62,7 +62,7 @@ export function ImageCard({ img, isSelected, onToggleSelect, onDownload, onHighl
         searchUrl = `https://yandex.com/images/search?rpt=imageview&url=${encodedUrl}`;
         break;
       case "baidu":
-        searchUrl = `https://image.baidu.com/n/pc_search?queryImageUrl=${encodedUrl}`;
+        searchUrl = `https://graph.baidu.com/pcpage/index?tpl_from=pc#search_url=${encodedUrl}`;
         break;
     }
     if (searchUrl) {
@@ -128,31 +128,11 @@ export function ImageCard({ img, isSelected, onToggleSelect, onDownload, onHighl
 
   return (
     <div 
-      className={`relative w-full break-inside-avoid mb-4 rounded-md overflow-hidden group bg-muted border-2 transition-colors duration-200 image-card-container ${isSelected ? 'border-primary' : 'border-border'}`}
-      style={{ aspectRatio: ratio }}
+      className={`relative flex flex-col w-full break-inside-avoid mb-4 rounded-md overflow-hidden group bg-muted border-2 transition-colors duration-200 image-card-container ${isSelected ? 'border-primary' : 'border-border'}`}
     >
-      {/* Skeleton / Shimmer */}
-      {!isLoaded && (
-        <div className="absolute inset-0 bg-muted-foreground/5 animate-pulse flex items-center justify-center">
-          <span className="text-[10px] text-muted-foreground/45 select-none font-medium">{t("loading")}</span>
-        </div>
-      )}
-
-      <img
-        src={img.url}
-        alt="Extracted"
-        className={`w-full h-auto max-h-full object-contain block transition-all duration-300 ${
-          isLoaded 
-            ? 'opacity-100 scale-100' 
-            : 'opacity-0 scale-95 absolute inset-0'
-        }`}
-        loading="lazy"
-        onLoad={() => setIsLoaded(true)}
-      />
-
-      {/* Top Left Checkbox - always visible */}
+      {/* Top Left Checkbox - always visible, z-30 to overlay hover layer */}
       <div 
-        className="absolute top-2 left-2 z-10 bg-black/40 rounded-md p-1 backdrop-blur-sm cursor-pointer"
+        className="absolute top-2 left-2 z-30 bg-black/40 rounded-md p-1 backdrop-blur-sm cursor-pointer"
         onClick={(e) => {
           e.stopPropagation();
           onToggleSelect(img.url);
@@ -164,22 +144,49 @@ export function ImageCard({ img, isSelected, onToggleSelect, onDownload, onHighl
         />
       </div>
 
-      {/* Overlay */}
+      {/* Image Container - centering the image inside aspect ratio */}
       <div 
-        className="absolute inset-0 bg-black/70 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-between p-3 text-white cursor-pointer card-overlay-pad card-overlay-content"
+        className="relative w-full overflow-hidden flex items-center justify-center"
+        style={{ aspectRatio: ratio }}
+      >
+        {/* Skeleton / Shimmer */}
+        {!isLoaded && (
+          <div className="absolute inset-0 bg-muted-foreground/5 animate-pulse flex items-center justify-center">
+            <span className="text-[10px] text-muted-foreground/45 select-none font-medium">{t("loading")}</span>
+          </div>
+        )}
+
+        <img
+          src={img.url}
+          alt="Extracted"
+          className={`w-full h-auto max-h-full object-contain block transition-all duration-300 ${
+            isLoaded 
+              ? 'opacity-100 scale-100' 
+              : 'opacity-0 scale-95 absolute inset-0'
+          }`}
+          loading="lazy"
+          onLoad={() => setIsLoaded(true)}
+        />
+      </div>
+
+      {/* Permanent URL display bar - below the image */}
+      <div 
+        className={`w-full truncate text-[10px] px-2 py-1.5 bg-card border-t border-t-border/50 select-all font-mono cursor-text text-muted-foreground/80 transition-colors duration-200 ${isSelected ? 'text-primary/95 bg-primary/5 border-t-primary/20' : ''}`}
+        title={img.url}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {img.url}
+      </div>
+
+      {/* Overlay - covers the entire parent container (both image and URL bar) */}
+      <div 
+        className="absolute inset-0 bg-black/70 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-between p-3 text-white cursor-pointer card-overlay-pad card-overlay-content z-20"
         onClick={() => onHighlight(img.url)}
         title={t("clickToLocate")}
       >
         
         {/* Top Metadata */}
         <div className="flex flex-wrap gap-2 items-start justify-end w-full card-metadata-wrap">
-          {img.colorHex && (
-            <div 
-              className="w-5 h-5 rounded-full border border-white/20 shadow-sm shrink-0 card-color-dot" 
-              style={{ backgroundColor: img.colorHex }} 
-              title={`${t("dominantColor")}: ${translateColor(img.colorName)}`}
-            />
-          )}
           <span className="inline-flex items-center rounded-md border border-white/20 px-2 py-0.5 text-xs font-semibold bg-black/40 card-metadata-badge card-format-badge">
             {img.format}
           </span>
@@ -195,7 +202,7 @@ export function ImageCard({ img, isSelected, onToggleSelect, onDownload, onHighl
         <div className="flex flex-col gap-2">
           {/* Action Buttons */}
           <div 
-            className="flex items-center justify-end gap-2"
+            className="flex items-center justify-end gap-1.5 card-action-container"
             onClick={(e) => e.stopPropagation()}
           >
             <Button 
@@ -277,15 +284,6 @@ export function ImageCard({ img, isSelected, onToggleSelect, onDownload, onHighl
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
-          </div>
-          
-          {/* URL Truncated Display */}
-          <div 
-            className="w-full truncate text-[10px] text-white/70 bg-black/40 p-1.5 rounded-md select-all font-mono cursor-text card-url-display" 
-            title={img.url}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {img.url}
           </div>
         </div>
       </div>

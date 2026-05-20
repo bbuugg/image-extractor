@@ -256,120 +256,78 @@
 
 /* Image Card Container Queries for Responsive Hover Overlay */
 .image-card-container {
-  container-type: size;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  container-type: inline-size;
   min-width: 120px;
   min-height: 90px;
 }
 
-/* 1. Medium/Small cards: Hide URL display to save vertical space */
-@container (max-width: 185px) {
-  .card-url-display {
-    display: none !important;
-  }
-}
-@container (max-height: 130px) {
-  .card-url-display {
-    display: none !important;
-  }
+/* 1. Uniform styles for metadata, buttons, and padding across all cards */
+.card-overlay-pad {
+  padding: 0.5rem !important; /* Always 8px padding */
 }
 
-/* 2. Medium/Small cards: Hide resolution to prevent wrap/clutter */
+.card-metadata-wrap {
+  gap: 0.375rem !important; /* Always 6px gap */
+}
+
+.card-metadata-badge {
+  font-size: 10px !important;
+  line-height: 12px !important;
+  padding: 0.125rem 0.375rem !important; /* Always px-1.5 py-0.5 */
+  font-weight: 500 !important;
+}
+
+.card-color-dot {
+  width: 0.875rem !important; /* Always 14px */
+  height: 0.875rem !important;
+}
+
+.card-action-btn {
+  width: 1.625rem !important; /* 26px */
+  height: 1.625rem !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+}
+
+.card-action-btn svg {
+  width: 0.8125rem !important; /* 13px */
+  height: 0.8125rem !important;
+  flex-shrink: 0 !important;
+}
+
+.card-split-trigger {
+  width: 0.875rem !important; /* 14px */
+  height: 1.625rem !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+}
+
+.card-split-trigger svg {
+  width: 0.625rem !important; /* 10px */
+  height: 0.625rem !important;
+  flex-shrink: 0 !important;
+}
+
+.card-action-container {
+  gap: 0.25rem !important; /* 4px gap */
+}
+
+/* 2. Responsive adjustments to hide elements instead of shrinking them */
+
+/* Hide resolution badge on small containers to prevent wrap/clutter */
 @container (max-width: 200px) {
   .card-resolution-badge {
     display: none !important;
   }
 }
-@container (max-height: 120px) {
-  .card-resolution-badge {
-    display: none !important;
-  }
-}
 
-/* 3. Extremely small cards: Hide format & size badges, copy & open buttons, keep color dot if any */
+/* Extremely small containers: Hide format & size badges, and copy & open buttons */
 @container (max-width: 140px) {
   .card-format-badge, .card-size-badge, .card-action-btn-copy, .card-action-btn-open {
-    display: none !important;
-  }
-}
-@container (max-height: 95px) {
-  .card-format-badge, .card-size-badge, .card-action-btn-copy, .card-action-btn-open {
-    display: none !important;
-  }
-}
-
-/* 4. Small cards adjustments: padding, font sizes, colors, and button sizes */
-@container (max-width: 160px) {
-  .card-overlay-pad {
-    padding: 0.375rem !important; /* 6px */
-  }
-  .card-metadata-wrap {
-    gap: 0.25rem !important;
-  }
-  .card-metadata-badge {
-    font-size: 8px !important;
-    padding: 0.125rem 0.25rem !important;
-  }
-  .card-color-dot {
-    width: 0.75rem !important; /* 12px */
-    height: 0.75rem !important;
-  }
-  .card-action-btn {
-    width: 1.5rem !important; /* 24px */
-    height: 1.5rem !important;
-  }
-  .card-action-btn svg {
-    width: 0.75rem !important; /* 12px */
-    height: 0.75rem !important;
-  }
-  .card-split-trigger {
-    width: 0.875rem !important; /* 14px */
-    height: 1.5rem !important;
-  }
-  .card-split-trigger svg {
-    width: 0.625rem !important; /* 10px */
-    height: 0.625rem !important;
-  }
-}
-
-@container (max-height: 110px) {
-  .card-overlay-pad {
-    padding: 0.375rem !important; /* 6px */
-  }
-  .card-metadata-wrap {
-    gap: 0.25rem !important;
-  }
-  .card-metadata-badge {
-    font-size: 8px !important;
-    padding: 0.125rem 0.25rem !important;
-  }
-  .card-color-dot {
-    width: 0.75rem !important; /* 12px */
-    height: 0.75rem !important;
-  }
-  .card-action-btn {
-    width: 1.5rem !important; /* 24px */
-    height: 1.5rem !important;
-  }
-  .card-action-btn svg {
-    width: 0.75rem !important; /* 12px */
-    height: 0.75rem !important;
-  }
-  .card-split-trigger {
-    width: 0.875rem !important; /* 14px */
-    height: 1.5rem !important;
-  }
-  .card-split-trigger svg {
-    width: 0.625rem !important; /* 10px */
-    height: 0.625rem !important;
-  }
-}
-
-/* 5. Micro cards: Hide actions overlay if card is too tiny to click buttons */
-@container (max-height: 65px) {
-  .card-overlay-content {
     display: none !important;
   }
 }
