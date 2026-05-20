@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Image Extractor",
+  "version": "1.0.0",
+  "description": "Extracts and displays all images from the active tab.",
+  "action": {},
+  "side_panel": {
+    "default_path": "index.html"
+  },
+  "background": {
+    "service_worker": "src/background.ts"
+  },
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "sidePanel"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ]
+}
