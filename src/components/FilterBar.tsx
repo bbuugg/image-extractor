@@ -6,16 +6,11 @@ import {
   SelectItem,
   SelectTrigger,
 } from "@/components/ui/select";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Image as ImageIcon, Search, Filter, X, RotateCcw, Globe, ChevronsDown, ChevronsUp } from "lucide-react";
+import { Image as ImageIcon, Search, Filter, X, RotateCcw, ChevronsDown, ChevronsUp, Settings, Radio } from "lucide-react";
 import { COLOR_BUCKETS } from "@/types";
 import { Button } from "@/components/ui/button";
-import { useTranslation, type Language } from "@/i18n";
+import { useTranslation } from "@/i18n";
+import { SettingsPanel } from "@/components/SettingsPanel";
 
 interface FilterBarProps {
   onScrollHostToTop: () => void;
@@ -33,6 +28,10 @@ interface FilterBarProps {
   setMinHeight: (val: string) => void;
   maxHeight: string;
   setMaxHeight: (val: string) => void;
+  minSizeKb: string;
+  setMinSizeKb: (val: string) => void;
+  maxSizeKb: string;
+  setMaxSizeKb: (val: string) => void;
   formatFilter: string;
   setFormatFilter: (val: string) => void;
   orientationFilter: string;
@@ -40,6 +39,8 @@ interface FilterBarProps {
   colorFilter: string;
   setColorFilter: (val: string) => void;
   availableFormats: string[];
+  realtimeMonitoring: boolean;
+  setRealtimeMonitoring: (val: boolean) => void;
 }
 
 export function FilterBar(props: FilterBarProps) {
@@ -59,6 +60,10 @@ export function FilterBar(props: FilterBarProps) {
     setMinHeight,
     maxHeight,
     setMaxHeight,
+    minSizeKb,
+    setMinSizeKb,
+    maxSizeKb,
+    setMaxSizeKb,
     formatFilter,
     setFormatFilter,
     orientationFilter,
@@ -66,19 +71,24 @@ export function FilterBar(props: FilterBarProps) {
     colorFilter,
     setColorFilter,
     availableFormats,
+    realtimeMonitoring,
+    setRealtimeMonitoring,
   } = props;
 
-  const { language, setLanguage, t, translateColor } = useTranslation();
+  const { t, translateColor } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   const noImages = totalExtracted === 0;
 
-  const hasActiveFilters = 
+  const hasActiveFilters =
     searchQuery !== "" ||
     minWidth !== "" ||
     maxWidth !== "" ||
     minHeight !== "" ||
     maxHeight !== "" ||
+    minSizeKb !== "" ||
+    maxSizeKb !== "" ||
     formatFilter !== "ALL" ||
     orientationFilter !== "ALL" ||
     colorFilter !== "ALL";
@@ -89,6 +99,8 @@ export function FilterBar(props: FilterBarProps) {
     setMaxWidth("");
     setMinHeight("");
     setMaxHeight("");
+    setMinSizeKb("");
+    setMaxSizeKb("");
     setFormatFilter("ALL");
     setOrientationFilter("ALL");
     setColorFilter("ALL");
@@ -103,6 +115,14 @@ export function FilterBar(props: FilterBarProps) {
           <span className="text-xs text-muted-foreground font-normal">
             ({filteredCount}/{totalExtracted})
           </span>
+          {realtimeMonitoring && (
+            <span
+              className="inline-flex items-center gap-1 text-[10px] font-medium text-green-600 dark:text-green-500 bg-green-500/10 border border-green-500/30 rounded-full px-1.5 py-0.5"
+              title={t("monitoringActive")}
+            >
+              <Radio className="w-2.5 h-2.5 animate-pulse" />
+            </span>
+          )}
         </div>
         
         <div className="flex items-center gap-1.5">
@@ -128,25 +148,10 @@ export function FilterBar(props: FilterBarProps) {
             <ChevronsDown className="w-4 h-4" />
           </Button>
 
-          {/* Language Toggle Dropdown */}
-          <DropdownMenu>
-            <DropdownMenuTrigger className="h-8 w-8 inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors hover:bg-muted/50 focus-visible:outline-hidden cursor-pointer shadow-xs border border-transparent" title="Select Language / 选择语言">
-              <Globe className="w-4 h-4 text-muted-foreground hover:text-foreground" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-28 bg-popover/95 backdrop-blur-md">
-              <DropdownMenuItem onClick={() => setLanguage("en")} className="text-xs justify-between cursor-pointer">
-                English {language === "en" && <span className="text-[10px] text-primary">✓</span>}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setLanguage("zh")} className="text-xs justify-between cursor-pointer">
-                简体中文 {language === "zh" && <span className="text-[10px] text-primary">✓</span>}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-
           {/* Filters Toggle Button */}
-          <Button 
-            variant="ghost" 
-            size="icon" 
+          <Button
+            variant="ghost"
+            size="icon"
             onClick={() => setIsOpen(true)}
             className="h-8 w-8 relative text-muted-foreground hover:text-foreground hover:bg-muted/50 cursor-pointer border border-transparent"
             title={t("filterOptions")}
@@ -154,6 +159,20 @@ export function FilterBar(props: FilterBarProps) {
             <Filter className="w-4 h-4" />
             {hasActiveFilters && (
               <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full border border-background animate-pulse" />
+            )}
+          </Button>
+
+          {/* Settings Button */}
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setIsSettingsOpen(true)}
+            className="h-8 w-8 relative text-muted-foreground hover:text-foreground hover:bg-muted/50 cursor-pointer border border-transparent"
+            title={t("settings")}
+          >
+            <Settings className="w-4 h-4" />
+            {realtimeMonitoring && (
+              <span className="absolute top-1 right-1 w-2 h-2 bg-green-500 rounded-full border border-background animate-pulse" />
             )}
           </Button>
         </div>
@@ -317,14 +336,43 @@ export function FilterBar(props: FilterBarProps) {
               </div>
             </div>
           </div>
+
+          {/* File Size */}
+          <div className="flex flex-col gap-1.5 border-t pt-4 mt-2">
+            <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">{t("fileSizeRange")}</span>
+            <div className="flex items-center gap-1.5 bg-background rounded-md border border-input px-2 h-9">
+              <input
+                type="number"
+                min="0"
+                step="1"
+                placeholder={t("min")}
+                value={minSizeKb}
+                onChange={(e) => setMinSizeKb(e.target.value)}
+                disabled={loading && noImages}
+                className="w-full bg-transparent border-none text-xs focus:outline-none p-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              />
+              <span className="text-muted-foreground/50 text-[10px] select-none">-</span>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                placeholder={t("max")}
+                value={maxSizeKb}
+                onChange={(e) => setMaxSizeKb(e.target.value)}
+                disabled={loading && noImages}
+                className="w-full bg-transparent border-none text-xs focus:outline-none p-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              />
+              <span className="text-muted-foreground/60 text-[10px] font-medium select-none shrink-0">KB</span>
+            </div>
+          </div>
         </div>
 
         {/* Reset Button */}
         {hasActiveFilters && (
           <div className="p-4 border-t bg-muted/20">
-            <Button 
-              variant="outline" 
-              onClick={clearAllFilters} 
+            <Button
+              variant="outline"
+              onClick={clearAllFilters}
               className="w-full flex items-center justify-center gap-2 h-9 text-xs"
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -333,6 +381,14 @@ export function FilterBar(props: FilterBarProps) {
           </div>
         )}
       </div>
+
+      {/* Settings Panel */}
+      <SettingsPanel
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        realtimeMonitoring={realtimeMonitoring}
+        setRealtimeMonitoring={setRealtimeMonitoring}
+      />
     </>
   );
 }

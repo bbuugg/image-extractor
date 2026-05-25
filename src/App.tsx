@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useRef, useCallback } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import {
   Loader2,
   Filter,
@@ -8,6 +8,7 @@ import {
   Download,
   Copy,
   Check,
+  Heart,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,6 +23,7 @@ import { COLOR_BUCKETS } from "@/types";
 import { FilterBar } from "@/components/FilterBar";
 import { ImageCard } from "@/components/ImageCard";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DonateDialog } from "@/components/DonateDialog";
 import { useTranslation } from "./i18n";
 
 export default function App() {
@@ -31,6 +33,24 @@ export default function App() {
   const [selectedUrls, setSelectedUrls] = useState<Set<string>>(new Set());
   const [zipping, setZipping] = useState(false);
   const [copiedAll, setCopiedAll] = useState(false);
+  const [donateOpen, setDonateOpen] = useState(true);
+
+  // Realtime monitoring setting (persisted)
+  const [realtimeMonitoring, setRealtimeMonitoringState] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("realtime_monitoring") === "true";
+    } catch {
+      return false;
+    }
+  });
+  const setRealtimeMonitoring = (val: boolean) => {
+    setRealtimeMonitoringState(val);
+    try {
+      localStorage.setItem("realtime_monitoring", String(val));
+    } catch {
+      // ignore
+    }
+  };
 
 
   // Filters state
@@ -39,12 +59,16 @@ export default function App() {
   const [maxWidth, setMaxWidth] = useState("");
   const [minHeight, setMinHeight] = useState("");
   const [maxHeight, setMaxHeight] = useState("");
+  const [minSizeKb, setMinSizeKb] = useState("");
+  const [maxSizeKb, setMaxSizeKb] = useState("");
   const [orientationFilter, setOrientationFilter] = useState("ALL");
   const [formatFilter, setFormatFilter] = useState("ALL");
   const [colorFilter, setColorFilter] = useState("ALL");
 
   // Scroll arrows state
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [canScrollUp, setCanScrollUp] = useState(false);
+  const [canScrollDown, setCanScrollDown] = useState(false);
 
   const performExtraction = () => {
     setLoading(true);
@@ -197,6 +221,163 @@ export default function App() {
     performExtraction();
   }, []);
 
+  // Keep an always-fresh reference to performExtraction so realtime monitoring
+  // listeners (registered once) always call the latest version.
+  const performExtractionRef = useRef(performExtraction);
+  performExtractionRef.current = performExtraction;
+
+  // Realtime monitoring: react to tab switches, navigation, and DOM mutations.
+  useEffect(() => {
+    if (!realtimeMonitoring) return;
+    if (!chrome?.tabs || !chrome?.scripting || !chrome?.runtime) return;
+
+    let debounceTimer: ReturnType<typeof setTimeout> | undefined;
+    let observedTabId: number | undefined;
+
+    const triggerRefresh = () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        performExtractionRef.current();
+      }, 500);
+    };
+
+    const injectObserver = (tabId: number) => {
+      chrome.scripting
+        .executeScript({
+          target: { tabId },
+          func: () => {
+            type MonitorState = {
+              observer: MutationObserver;
+              timer: ReturnType<typeof setTimeout> | null;
+            };
+            const w = window as Window & { __imgMonitor?: MonitorState };
+            if (w.__imgMonitor) return;
+
+            const state: MonitorState = {
+              observer: null as unknown as MutationObserver,
+              timer: null,
+            };
+
+            const notify = () => {
+              if (state.timer) clearTimeout(state.timer);
+              state.timer = setTimeout(() => {
+                try {
+                  chrome.runtime.sendMessage({ type: "IMG_CONTENT_CHANGED" });
+                } catch {
+                  // ignore — extension may be reloading
+                }
+              }, 600);
+            };
+
+            state.observer = new MutationObserver((mutations) => {
+              for (const m of mutations) {
+                if (m.type === "childList") {
+                  for (const node of m.addedNodes) {
+                    if (node.nodeName === "IMG") return notify();
+                    if (node.nodeType === 1) {
+                      const el = node as Element;
+                      if (el.querySelector && el.querySelector("img"))
+                        return notify();
+                    }
+                  }
+                } else if (
+                  m.type === "attributes" &&
+                  (m.target as Element).nodeName === "IMG" &&
+                  m.attributeName === "src"
+                ) {
+                  return notify();
+                }
+              }
+            });
+
+            state.observer.observe(document.body, {
+              childList: true,
+              subtree: true,
+              attributes: true,
+              attributeFilter: ["src"],
+            });
+
+            w.__imgMonitor = state;
+          },
+        })
+        .catch(() => {
+          // Restricted page (chrome://, store, etc.) — silently ignore.
+        });
+    };
+
+    const removeObserver = (tabId: number) => {
+      chrome.scripting
+        .executeScript({
+          target: { tabId },
+          func: () => {
+            type MonitorState = {
+              observer: MutationObserver;
+              timer: ReturnType<typeof setTimeout> | null;
+            };
+            const w = window as Window & { __imgMonitor?: MonitorState };
+            if (w.__imgMonitor) {
+              w.__imgMonitor.observer.disconnect();
+              if (w.__imgMonitor.timer) clearTimeout(w.__imgMonitor.timer);
+              w.__imgMonitor = undefined;
+            }
+          },
+        })
+        .catch(() => {});
+    };
+
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      const tab = tabs[0];
+      if (tab?.id != null) {
+        observedTabId = tab.id;
+        injectObserver(tab.id);
+      }
+    });
+
+    const onActivated = (info: chrome.tabs.OnActivatedInfo) => {
+      if (observedTabId != null && observedTabId !== info.tabId) {
+        removeObserver(observedTabId);
+      }
+      observedTabId = info.tabId;
+      injectObserver(info.tabId);
+      triggerRefresh();
+    };
+
+    const onUpdated = (
+      tabId: number,
+      changeInfo: chrome.tabs.OnUpdatedInfo,
+      tab: chrome.tabs.Tab,
+    ) => {
+      if (!tab.active) return;
+      if (changeInfo.status === "complete") {
+        observedTabId = tabId;
+        injectObserver(tabId);
+        triggerRefresh();
+      }
+    };
+
+    const onMessage = (message: unknown) => {
+      if (
+        message &&
+        typeof message === "object" &&
+        (message as { type?: string }).type === "IMG_CONTENT_CHANGED"
+      ) {
+        triggerRefresh();
+      }
+    };
+
+    chrome.tabs.onActivated.addListener(onActivated);
+    chrome.tabs.onUpdated.addListener(onUpdated);
+    chrome.runtime.onMessage.addListener(onMessage);
+
+    return () => {
+      chrome.tabs.onActivated.removeListener(onActivated);
+      chrome.tabs.onUpdated.removeListener(onUpdated);
+      chrome.runtime.onMessage.removeListener(onMessage);
+      if (debounceTimer) clearTimeout(debounceTimer);
+      if (observedTabId != null) removeObserver(observedTabId);
+    };
+  }, [realtimeMonitoring]);
+
   const downloadImage = (url: string) => {
     if (chrome && chrome.downloads) {
       chrome.downloads.download({ url });
@@ -216,12 +397,24 @@ export default function App() {
         chrome.scripting.executeScript({
           target: { tabId: activeTab.id },
           func: (src) => {
+            type HighlightState = { blocker: HTMLElement; overlay: HTMLElement; intervalId: ReturnType<typeof setInterval>; timeoutId: ReturnType<typeof setTimeout> };
+            const w = window as Window & { __imgHighlight?: HighlightState };
+
+            // Clean up any existing highlight immediately
+            if (w.__imgHighlight) {
+              const prev = w.__imgHighlight;
+              clearInterval(prev.intervalId);
+              clearTimeout(prev.timeoutId);
+              prev.blocker.remove();
+              prev.overlay.remove();
+              w.__imgHighlight = undefined;
+            }
+
             const imgs = document.querySelectorAll("img");
             for (const img of imgs) {
               if (img.src === src) {
                 img.scrollIntoView({ behavior: "smooth", block: "center" });
 
-                // Blocker overlay: blocks all interaction
                 const blocker = document.createElement("div");
                 blocker.style.position = "fixed";
                 blocker.style.inset = "0";
@@ -230,7 +423,6 @@ export default function App() {
                 blocker.style.cursor = "not-allowed";
                 document.body.appendChild(blocker);
 
-                // Selection frame overlay on the image
                 const overlay = document.createElement("div");
                 overlay.style.position = "fixed";
                 overlay.style.backgroundColor = "rgba(59, 130, 246, 0.15)";
@@ -238,9 +430,8 @@ export default function App() {
                 overlay.style.boxShadow = "0 0 0 9999px rgba(0, 0, 0, 0.65)";
                 overlay.style.zIndex = "2147483647";
                 overlay.style.pointerEvents = "none";
-                overlay.style.transition = "opacity 0.3s ease";
+                overlay.style.transition = "opacity 0.15s ease";
                 overlay.style.opacity = "0";
-
                 document.body.appendChild(overlay);
 
                 const updatePosition = () => {
@@ -257,14 +448,17 @@ export default function App() {
 
                 const intervalId = setInterval(updatePosition, 16);
 
-                setTimeout(() => {
+                const timeoutId = setTimeout(() => {
                   overlay.style.opacity = "0";
                   blocker.remove();
                   setTimeout(() => {
                     clearInterval(intervalId);
                     overlay.remove();
-                  }, 300);
+                    if (w.__imgHighlight?.overlay === overlay) w.__imgHighlight = undefined;
+                  }, 150);
                 }, 2500);
+
+                w.__imgHighlight = { blocker, overlay, intervalId, timeoutId };
                 break;
               }
             }
@@ -362,6 +556,18 @@ export default function App() {
         const maxH = parseInt(maxHeight, 10);
         if (!isNaN(maxH) && img.height > maxH) return false;
       }
+      if (minSizeKb || maxSizeKb) {
+        if (img.size == null) return false;
+        const sizeKb = img.size / 1024;
+        if (minSizeKb) {
+          const minS = parseFloat(minSizeKb);
+          if (!isNaN(minS) && sizeKb < minS) return false;
+        }
+        if (maxSizeKb) {
+          const maxS = parseFloat(maxSizeKb);
+          if (!isNaN(maxS) && sizeKb > maxS) return false;
+        }
+      }
       if (colorFilter !== "ALL" && img.colorName !== colorFilter) return false;
       return true;
     });
@@ -374,6 +580,8 @@ export default function App() {
     maxWidth,
     minHeight,
     maxHeight,
+    minSizeKb,
+    maxSizeKb,
     colorFilter,
   ]);
 
@@ -506,6 +714,31 @@ export default function App() {
     });
   };
 
+  // Track whether the image list can scroll up / down so the matching arrow
+  // can be hidden at the edges. Recomputes on scroll, on content change, and
+  // on element resize.
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+
+    const update = () => {
+      const { scrollTop, scrollHeight, clientHeight } = el;
+      const threshold = 2;
+      setCanScrollUp(scrollTop > threshold);
+      setCanScrollDown(scrollTop + clientHeight < scrollHeight - threshold);
+    };
+
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const resizeObserver = new ResizeObserver(update);
+    resizeObserver.observe(el);
+
+    return () => {
+      el.removeEventListener("scroll", update);
+      resizeObserver.disconnect();
+    };
+  }, [filteredImages.length]);
+
   return (
     <div className="w-full h-screen bg-background flex flex-col font-sans relative overflow-hidden">
       <FilterBar
@@ -524,6 +757,10 @@ export default function App() {
         setMinHeight={setMinHeight}
         maxHeight={maxHeight}
         setMaxHeight={setMaxHeight}
+        minSizeKb={minSizeKb}
+        setMinSizeKb={setMinSizeKb}
+        maxSizeKb={maxSizeKb}
+        setMaxSizeKb={setMaxSizeKb}
         formatFilter={formatFilter}
         setFormatFilter={setFormatFilter}
         orientationFilter={orientationFilter}
@@ -531,6 +768,8 @@ export default function App() {
         colorFilter={colorFilter}
         setColorFilter={setColorFilter}
         availableFormats={availableFormats}
+        realtimeMonitoring={realtimeMonitoring}
+        setRealtimeMonitoring={setRealtimeMonitoring}
       />
 
       <main className="flex-1 overflow-hidden relative">
@@ -554,22 +793,26 @@ export default function App() {
         ) : (
           <>
             {/* Scroll Up Arrow */}
-            <button
-              onClick={() => scrollTo("up")}
-              className="absolute top-2 left-1/2 -translate-x-1/2 z-40 bg-background/90 border shadow-md rounded-full p-1.5 hover:bg-accent transition-colors backdrop-blur-sm"
-              title="Scroll Up"
-            >
-              <ChevronUp className="w-4 h-4 text-muted-foreground" />
-            </button>
+            {canScrollUp && (
+              <button
+                onClick={() => scrollTo("up")}
+                className="absolute top-2 left-1/2 -translate-x-1/2 z-40 bg-background/90 border shadow-md rounded-full p-1.5 hover:bg-accent transition-colors backdrop-blur-sm animate-in fade-in duration-150"
+                title="Scroll Up"
+              >
+                <ChevronUp className="w-4 h-4 text-muted-foreground" />
+              </button>
+            )}
 
             {/* Scroll Down Arrow */}
-            <button
-              onClick={() => scrollTo("down")}
-              className="absolute bottom-2 left-1/2 -translate-x-1/2 z-40 bg-background/90 border shadow-md rounded-full p-1.5 hover:bg-accent transition-colors backdrop-blur-sm"
-              title="Scroll Down"
-            >
-              <ChevronDown className="w-4 h-4 text-muted-foreground" />
-            </button>
+            {canScrollDown && (
+              <button
+                onClick={() => scrollTo("down")}
+                className="absolute bottom-2 left-1/2 -translate-x-1/2 z-40 bg-background/90 border shadow-md rounded-full p-1.5 hover:bg-accent transition-colors backdrop-blur-sm animate-in fade-in duration-150"
+                title="Scroll Down"
+              >
+                <ChevronDown className="w-4 h-4 text-muted-foreground" />
+              </button>
+            )}
 
             {/* Scroll Container */}
             <div
@@ -625,6 +868,16 @@ export default function App() {
 
         {/* Right Side: Action Buttons (Icons only + Zip dropdown) */}
         <div className="flex items-center gap-2 ml-auto">
+          <Button
+            size="icon"
+            variant="outline"
+            onClick={() => setDonateOpen(true)}
+            title={t("donate")}
+            className="h-8 w-8 text-red-500 hover:text-red-600 hover:bg-red-500/10 border-red-500/30"
+          >
+            <Heart className="w-4 h-4 fill-current" />
+          </Button>
+
           <Button
             size="icon"
             variant="outline"
@@ -718,6 +971,8 @@ export default function App() {
           </div>
         </div>
       </div>
+
+      <DonateDialog open={donateOpen} onClose={() => setDonateOpen(false)} />
     </div>
   );
 }
