@@ -169,13 +169,15 @@ export function ImageCard({ img, isSelected, onToggleSelect, onDownload, onHighl
         />
       </div>
 
-      {/* Permanent URL display bar - below the image */}
-      <div 
-        className={`w-full truncate text-[10px] px-2 py-1.5 bg-card border-t border-t-border/50 select-all font-mono cursor-text text-muted-foreground/80 transition-colors duration-200 ${isSelected ? 'text-primary/95 bg-primary/5 border-t-primary/20' : ''}`}
-        title={img.url}
+      {/* Info bar: dimensions + URL on one line */}
+      <div
+        className={`w-full flex items-center gap-1.5 text-[10px] px-2 py-1.5 bg-card border-t border-t-border/50 font-mono cursor-text transition-colors duration-200 ${isSelected ? 'text-primary/95 bg-primary/5 border-t-primary/20' : ''}`}
         onClick={(e) => e.stopPropagation()}
       >
-        {img.url}
+        {hasDimensions && (
+          <span className="shrink-0 text-muted-foreground/50 select-none">{img.width}×{img.height}</span>
+        )}
+        <span className="truncate text-muted-foreground/80 select-all" title={img.url}>{img.url}</span>
       </div>
 
       {/* Overlay - covers the entire parent container (both image and URL bar) */}

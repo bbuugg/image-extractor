@@ -34,6 +34,9 @@ interface FilterBarProps {
   setMaxSizeKb: (val: string) => void;
   formatFilter: string;
   setFormatFilter: (val: string) => void;
+  domainFilter: string;
+  setDomainFilter: (val: string) => void;
+  availableDomains: string[];
   orientationFilter: string;
   setOrientationFilter: (val: string) => void;
   colorFilter: string;
@@ -66,6 +69,9 @@ export function FilterBar(props: FilterBarProps) {
     setMaxSizeKb,
     formatFilter,
     setFormatFilter,
+    domainFilter,
+    setDomainFilter,
+    availableDomains,
     orientationFilter,
     setOrientationFilter,
     colorFilter,
@@ -90,6 +96,7 @@ export function FilterBar(props: FilterBarProps) {
     minSizeKb !== "" ||
     maxSizeKb !== "" ||
     formatFilter !== "ALL" ||
+    domainFilter !== "ALL" ||
     orientationFilter !== "ALL" ||
     colorFilter !== "ALL";
 
@@ -102,6 +109,7 @@ export function FilterBar(props: FilterBarProps) {
     setMinSizeKb("");
     setMaxSizeKb("");
     setFormatFilter("ALL");
+    setDomainFilter("ALL");
     setOrientationFilter("ALL");
     setColorFilter("ALL");
   };
@@ -236,6 +244,24 @@ export function FilterBar(props: FilterBarProps) {
                 <SelectItem value="ALL">{t("allFormats")}</SelectItem>
                 {availableFormats.map(fmt => (
                   <SelectItem key={fmt} value={fmt}>{fmt}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Domain */}
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">{t("domain")}</span>
+            <Select value={domainFilter} onValueChange={(v) => setDomainFilter(v || "ALL")} disabled={loading && noImages}>
+              <SelectTrigger className="h-9 text-xs bg-background truncate">
+                <span className="truncate text-left font-medium">
+                  {domainFilter === "ALL" ? t("allDomains") : domainFilter}
+                </span>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">{t("allDomains")}</SelectItem>
+                {availableDomains.map(d => (
+                  <SelectItem key={d} value={d}>{d}</SelectItem>
                 ))}
               </SelectContent>
             </Select>

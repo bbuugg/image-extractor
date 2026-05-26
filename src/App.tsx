@@ -63,6 +63,7 @@ export default function App() {
   const [maxSizeKb, setMaxSizeKb] = useState("");
   const [orientationFilter, setOrientationFilter] = useState("ALL");
   const [formatFilter, setFormatFilter] = useState("ALL");
+  const [domainFilter, setDomainFilter] = useState("ALL");
   const [colorFilter, setColorFilter] = useState("ALL");
 
   // Scroll arrows state
@@ -524,6 +525,18 @@ export default function App() {
     return [];
   }, [images, loading]);
 
+  const availableDomains = useMemo(() => {
+    const domains = new Set<string>();
+    for (const img of images) {
+      try {
+        domains.add(new URL(img.url).hostname);
+      } catch {
+        // ignore malformed URLs
+      }
+    }
+    return Array.from(domains).sort();
+  }, [images]);
+
   const filteredImages = useMemo(() => {
     return images.filter((img) => {
       if (
@@ -532,6 +545,13 @@ export default function App() {
       )
         return false;
       if (formatFilter !== "ALL" && img.format !== formatFilter) return false;
+      if (domainFilter !== "ALL") {
+        try {
+          if (new URL(img.url).hostname !== domainFilter) return false;
+        } catch {
+          return false;
+        }
+      }
       if (orientationFilter !== "ALL") {
         if (orientationFilter === "PORTRAIT" && img.width >= img.height)
           return false;
@@ -575,6 +595,7 @@ export default function App() {
     images,
     searchQuery,
     formatFilter,
+    domainFilter,
     orientationFilter,
     minWidth,
     maxWidth,
@@ -763,6 +784,9 @@ export default function App() {
         setMaxSizeKb={setMaxSizeKb}
         formatFilter={formatFilter}
         setFormatFilter={setFormatFilter}
+        domainFilter={domainFilter}
+        setDomainFilter={setDomainFilter}
+        availableDomains={availableDomains}
         orientationFilter={orientationFilter}
         setOrientationFilter={setOrientationFilter}
         colorFilter={colorFilter}
