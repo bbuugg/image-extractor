@@ -89,7 +89,12 @@ export const TRANSLATIONS = {
       Black: "Black",
       White: "White",
       Gray: "Gray"
-    } as Record<string, string>
+    } as Record<string, string>,
+    selectElement: "Select Element",
+    selectElementMode: "Click an element on the page to filter images",
+    selectingElement: "Selecting...",
+    clearElementFilter: "Clear Selection",
+    elementFiltered: "Filtered by element"
   },
   zh: {
     appName: "网页图片提取器",
@@ -164,7 +169,12 @@ export const TRANSLATIONS = {
       Black: "黑色",
       White: "白色",
       Gray: "灰色"
-    } as Record<string, string>
+    } as Record<string, string>,
+    selectElement: "选择元素",
+    selectElementMode: "请点击页面上的元素来筛选图片",
+    selectingElement: "选择中...",
+    clearElementFilter: "清除选择",
+    elementFiltered: "按元素筛选"
   }
 };
 

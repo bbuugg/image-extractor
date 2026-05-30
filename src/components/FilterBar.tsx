@@ -6,7 +6,7 @@ import {
   SelectItem,
   SelectTrigger,
 } from "@/components/ui/select";
-import { Image as ImageIcon, Search, Filter, X, RotateCcw, ChevronsDown, ChevronsUp, Settings, Radio } from "lucide-react";
+import { Image as ImageIcon, Search, Filter, X, RotateCcw, ChevronsDown, ChevronsUp, Settings, Radio, MousePointerClick } from "lucide-react";
 import { COLOR_BUCKETS } from "@/types";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/i18n";
@@ -44,6 +44,10 @@ interface FilterBarProps {
   availableFormats: string[];
   realtimeMonitoring: boolean;
   setRealtimeMonitoring: (val: boolean) => void;
+  onSelectElement: () => void;
+  isSelectingElement: boolean;
+  hasElementFilter: boolean;
+  onClearElementFilter: () => void;
 }
 
 export function FilterBar(props: FilterBarProps) {
@@ -79,6 +83,10 @@ export function FilterBar(props: FilterBarProps) {
     availableFormats,
     realtimeMonitoring,
     setRealtimeMonitoring,
+    onSelectElement,
+    isSelectingElement,
+    hasElementFilter,
+    onClearElementFilter,
   } = props;
 
   const { t, translateColor } = useTranslation();
@@ -98,7 +106,8 @@ export function FilterBar(props: FilterBarProps) {
     formatFilter !== "ALL" ||
     domainFilter !== "ALL" ||
     orientationFilter !== "ALL" ||
-    colorFilter !== "ALL";
+    colorFilter !== "ALL" ||
+    hasElementFilter;
 
   const clearAllFilters = () => {
     setSearchQuery("");
@@ -112,6 +121,7 @@ export function FilterBar(props: FilterBarProps) {
     setDomainFilter("ALL");
     setOrientationFilter("ALL");
     setColorFilter("ALL");
+    onClearElementFilter();
   };
 
   return (
@@ -134,6 +144,27 @@ export function FilterBar(props: FilterBarProps) {
         </div>
         
         <div className="flex items-center gap-1.5">
+          {/* Select Element Button */}
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={hasElementFilter ? onClearElementFilter : onSelectElement}
+            disabled={isSelectingElement}
+            className={`h-8 w-8 relative cursor-pointer shadow-xs border border-transparent ${
+              isSelectingElement
+                ? "text-blue-500 bg-blue-500/10 animate-pulse"
+                : hasElementFilter
+                  ? "text-green-600 bg-green-500/10 hover:text-green-700 hover:bg-green-500/20"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+            }`}
+            title={hasElementFilter ? t("clearElementFilter") : t("selectElement")}
+          >
+            <MousePointerClick className="w-4 h-4" />
+            {hasElementFilter && (
+              <span className="absolute top-1 right-1 w-2 h-2 bg-green-500 rounded-full border border-background" />
+            )}
+          </Button>
+
           {/* Scroll Host page to top */}
           <Button
             variant="ghost"

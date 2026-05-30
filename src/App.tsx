@@ -35,6 +35,10 @@ export default function App() {
   const [copiedAll, setCopiedAll] = useState(false);
   const [donateOpen, setDonateOpen] = useState(true);
 
+  // Element selector state
+  const [isSelectingElement, setIsSelectingElement] = useState(false);
+  const [elementFilterUrls, setElementFilterUrls] = useState<Set<string> | null>(null);
+
   // Realtime monitoring setting (persisted)
   const [realtimeMonitoring, setRealtimeMonitoringState] = useState<boolean>(() => {
     try {
@@ -221,6 +225,107 @@ export default function App() {
   useEffect(() => {
     performExtraction();
   }, []);
+
+  // Element selection: inject picker into active tab
+  const startElementSelection = () => {
+    if (!chrome?.tabs || !chrome?.scripting) return;
+    setIsSelectingElement(true);
+
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      const activeTab = tabs[0];
+      if (!activeTab?.id) {
+        setIsSelectingElement(false);
+        return;
+      }
+
+      chrome.scripting.executeScript(
+        {
+          target: { tabId: activeTab.id },
+          func: () => {
+            return new Promise<string[] | null>((resolve) => {
+              const overlay = document.createElement("div");
+              overlay.style.cssText =
+                "position:fixed;inset:0;z-index:2147483647;cursor:crosshair;pointer-events:all;";
+              document.body.appendChild(overlay);
+
+              const highlight = document.createElement("div");
+              highlight.style.cssText =
+                "position:absolute;border:2px solid #3b82f6;background:rgba(59,130,246,0.1);pointer-events:none;z-index:2147483647;transition:all 0.08s ease;";
+              document.body.appendChild(highlight);
+
+              const tip = document.createElement("div");
+              tip.style.cssText =
+                "position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2147483647;background:rgba(0,0,0,0.8);color:white;padding:6px 16px;border-radius:8px;font:13px system-ui;pointer-events:none;white-space:nowrap;";
+              tip.textContent = "Click element to filter images | ESC to cancel";
+              document.body.appendChild(tip);
+
+              let currentTarget: Element | null = null;
+
+              const updateHighlight = (el: Element) => {
+                const rect = el.getBoundingClientRect();
+                highlight.style.top = rect.top + "px";
+                highlight.style.left = rect.left + "px";
+                highlight.style.width = rect.width + "px";
+                highlight.style.height = rect.height + "px";
+              };
+
+              const onMouseMove = (e: MouseEvent) => {
+                overlay.style.pointerEvents = "none";
+                const el = document.elementFromPoint(e.clientX, e.clientY);
+                overlay.style.pointerEvents = "all";
+                if (el && el !== highlight && el !== tip) {
+                  currentTarget = el;
+                  updateHighlight(el);
+                }
+              };
+
+              const cleanup = () => {
+                overlay.remove();
+                highlight.remove();
+                tip.remove();
+                overlay.removeEventListener("mousemove", onMouseMove);
+                overlay.removeEventListener("click", onClick);
+                document.removeEventListener("keydown", onKeydown);
+              };
+
+              const onClick = () => {
+                if (!currentTarget) return;
+                const imgs = currentTarget.querySelectorAll("img");
+                const urls: string[] = [];
+                imgs.forEach((img) => {
+                  if (img.src && img.src.startsWith("http") && !urls.includes(img.src)) {
+                    urls.push(img.src);
+                  }
+                });
+                cleanup();
+                resolve(urls);
+              };
+
+              const onKeydown = (e: KeyboardEvent) => {
+                if (e.key === "Escape") {
+                  cleanup();
+                  resolve(null);
+                }
+              };
+
+              overlay.addEventListener("mousemove", onMouseMove);
+              overlay.addEventListener("click", onClick);
+              document.addEventListener("keydown", onKeydown);
+            });
+          },
+        },
+        (results) => {
+          setIsSelectingElement(false);
+          if (results?.[0]?.result) {
+            const urls = results[0].result as string[];
+            if (urls.length > 0) {
+              setElementFilterUrls(new Set(urls));
+            }
+          }
+        }
+      );
+    });
+  };
 
   // Keep an always-fresh reference to performExtraction so realtime monitoring
   // listeners (registered once) always call the latest version.
@@ -539,6 +644,9 @@ export default function App() {
 
   const filteredImages = useMemo(() => {
     return images.filter((img) => {
+      // Element selector filter
+      if (elementFilterUrls && !elementFilterUrls.has(img.url)) return false;
+
       if (
         searchQuery &&
         !img.url.toLowerCase().includes(searchQuery.toLowerCase())
@@ -593,6 +701,7 @@ export default function App() {
     });
   }, [
     images,
+    elementFilterUrls,
     searchQuery,
     formatFilter,
     domainFilter,
@@ -794,6 +903,10 @@ export default function App() {
         availableFormats={availableFormats}
         realtimeMonitoring={realtimeMonitoring}
         setRealtimeMonitoring={setRealtimeMonitoring}
+        onSelectElement={startElementSelection}
+        isSelectingElement={isSelectingElement}
+        hasElementFilter={elementFilterUrls !== null}
+        onClearElementFilter={() => setElementFilterUrls(null)}
       />
 
       <main className="flex-1 overflow-hidden relative">
